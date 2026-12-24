@@ -40,6 +40,7 @@ from .workspace import Workspaces
 log = logging.getLogger(__name__)
 
 TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch", "Skill"]
+MAX_MESSAGE_BYTES = 100 * 1024 * 1024
 MAX_RESULT_CHARS = 20_000
 
 INSTRUCTIONS = """
@@ -294,6 +295,8 @@ class AgentRunner:
             plugins=[{"type": "local", "path": str(self._skills.root.resolve())}],
             skills=[f"{PLUGIN_NAME}:{s}" for s in enabled],
             include_partial_messages=True,
+            # Pages of a PDF arrive as pictures in one message, well over the SDK's usual 1 MB.
+            max_buffer_size=MAX_MESSAGE_BYTES,
             resume=resume,
             # Puts this app's Python, which has openpyxl, first for the agent.
             env={"PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"},

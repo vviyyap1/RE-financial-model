@@ -259,6 +259,8 @@ def test_session_is_resumed_when_it_exists(client, monkeypatch):
     send(client, chat, "second")
     finish(client, chat)
     assert (FakeClient.made[1].options.resume, FakeClient.made[1].prompt) == ("s1", "second")
+    # The SDK stops a reply at 1 MB per message by default, which a few photo pages of an OM exceed.
+    assert FakeClient.made[0].options.max_buffer_size > 50 * 1024 * 1024
 
 
 def test_skills_round_trip_and_apply_to_chat(client):

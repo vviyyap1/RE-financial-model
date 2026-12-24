@@ -9,9 +9,18 @@ data/
 *.p12
 *.pfx
 
-# Excel models and deal documents. Each person adds their own.
+# Blank Excel models are shared. Deal documents are not, except those listed one by one below.
 /excel-model/*
 !/excel-model/README.md
+!/excel-model/*.xlsx
+!/excel-model/*.xlsm
+!/excel-model/case-studies/
+/excel-model/case-studies/*
+!/excel-model/case-studies/849Nbunkerhill/
+/excel-model/case-studies/849Nbunkerhill/*
+# One line for each case study file that may be shared.
+!/excel-model/case-studies/849Nbunkerhill/rent-comps.xlsx
+!/excel-model/case-studies/849Nbunkerhill/sales-comps.xlsx
 
 # Python
 __pycache__/

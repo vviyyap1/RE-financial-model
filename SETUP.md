@@ -1,4 +1,11 @@
-# Set up RE Financial Model on your Mac
+# Set up and test RE Financial Model
+
+This guide has two sections:
+
+1. [Setup](#setup): install the app and the Excel add-in on your Mac.
+2. [Test case study](#test-case-study): take one apartment deal from an offering memorandum to a revised model.
+
+## Setup
 
 This guide is for one person running the app on their own Mac. You need to be comfortable pasting commands into
 Terminal. Nothing here needs programming.
@@ -14,7 +21,7 @@ Terminal. Nothing here needs programming.
 9. [Fix problems](#9-fix-problems)
 10. [What hasn't been tested](#10-what-hasnt-been-tested)
 
-## 1. What you need
+### 1. What you need
 
 | | Version | Check it with |
 |---|---|---|
@@ -30,7 +37,7 @@ If you use [Homebrew](https://brew.sh/), this installs the first three:
 brew install git uv node
 ```
 
-## 2. Get the app
+### 2. Get the app
 
 On this project's GitHub page, choose **Code** and copy the HTTPS address. Put it in place of `<repository address>`:
 
@@ -48,7 +55,7 @@ uv sync
 
 `uv sync` also downloads Python 3.12 if your Mac doesn't have it.
 
-## 3. Connect it to Claude
+### 3. Connect it to Claude
 
 **Use your own API key.** Make one in the [Claude Console](https://platform.claude.com/). Usage is billed to that
 account. Then create your settings file and open it:
@@ -73,7 +80,7 @@ developer's own local use. Anthropic
 [says](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use) that apps built on the
 Agent SDK should use API keys, and doesn't allow an app to send other people's requests through a Claude plan.
 
-## 4. Start it
+### 4. Start it
 
 ```sh
 uv run python main.py
@@ -83,10 +90,11 @@ Open <http://localhost:8010>. Leave the Terminal window open while you use the a
 
 To check that it works, choose **New**, type "What can you help me with?" and send it.
 
-## 5. Add your Excel model and skills
+### 5. Add your Excel model and skills
 
-**Model.** Copy the blank `.xlsx` or `.xlsm` files you start deals from into `excel-model/`. Each new chat gets its own
-copy. See [excel-model/README.md](excel-model/README.md). Git ignores this folder, so everyone adds their own.
+**Model.** The A.CRE Value-Add Apartment Acquisition Model comes with the app, in `excel-model/`, and each new chat gets its
+own copy. To use another model, copy the blank `.xlsx` or `.xlsm` file into that folder. Git tracks workbooks there, so don't
+add one that holds a real deal or that you can't share. See [excel-model/README.md](excel-model/README.md).
 
 **Skills.** A skill teaches the agent how to do a task. On the **Skills** page choose **Upload skill**, or drop a
 `.skill` or `.zip` file there. Then turn it on in a chat from the **Skills** menu under the message box.
@@ -97,7 +105,7 @@ for their Value-Add Apartment Acquisition Model. The second includes a copy of t
 
 Skills are saved in `skills/`, which git does track. If you add one that shouldn't be shared, don't commit it.
 
-## 6. Add the Excel add-in
+### 6. Add the Excel add-in
 
 The add-in puts a **Deal chat** button on Excel's Home tab. It opens the chat for a deal beside the workbook, and the
 agent there can read and change the workbook.
@@ -109,7 +117,7 @@ over HTTPS, so your Mac has to trust a certificate for `localhost`.
 holding that key could pose as `localhost` on every Mac that trusts it. The steps below make a new pair on your Mac, in
 `data/certs/`, which git ignores. Never send those files to anyone or copy them from someone else.
 
-### The quick way
+#### The quick way
 
 Open Excel once, so that its folders exist. Then:
 
@@ -120,7 +128,7 @@ Open Excel once, so that its folders exist. Then:
 It builds the panel, makes your certificate, and adds the add-in to Excel. macOS asks for your password, to trust the
 certificate. Then go to [Turn it on](#turn-it-on).
 
-### Step by step
+#### Step by step
 
 This does the same as the script. Use it if you want to see each step, or if the script fails.
 
@@ -173,7 +181,7 @@ This does the same as the script. Use it if you want to see each step, or if the
    cp excel-addin/manifest.xml ~/Library/Containers/com.microsoft.Excel/Data/Documents/wef/re-financial-model.xml
    ```
 
-### Turn it on
+#### Turn it on
 
 1. Restart the app: press Ctrl+C where it runs, then `uv run python main.py`. It should print
    `Excel add-in ready on https://localhost:8011`.
@@ -187,7 +195,7 @@ This does the same as the script. Use it if you want to see each step, or if the
 The app has to be running while you use the add-in. The agent changes a linked workbook without asking. To take a change
 back, use Undo in Excel.
 
-## 7. Stay safe
+### 7. Stay safe
 
 - **One person, one computer.** The app has no user accounts and only answers this Mac. Don't put it on a server or
   share its port.
@@ -198,7 +206,7 @@ back, use Undo in Excel.
 - **Your deal files** stay on your Mac, but what the agent reads is sent to Anthropic. Check that your firm allows that.
 - **Check the numbers** before you use them in a decision.
 
-## 8. Update, back up and remove
+### 8. Update, back up and remove
 
 **Update.** Stop the app with Ctrl+C, then:
 
@@ -230,7 +238,7 @@ Deleting a chat in the app deletes its files too.
 **Remove the app.** Remove the add-in first. Back up anything you want to keep, then delete the `RE-financial-model`
 folder.
 
-## 9. Fix problems
+### 9. Fix problems
 
 | What you see | What to do |
 |---|---|
@@ -245,7 +253,7 @@ folder.
 | "Open Excel once on this Mac" | Open Excel, close it, and run the script again |
 | `node` or `uv` isn't found | Install it as in step 1, then open a new Terminal window |
 
-## 10. What hasn't been tested
+### 10. What hasn't been tested
 
 - **Windows and Linux.** Not supported. The add-in's installer and **Show in Finder** only work on a Mac, and nobody has
   run the rest there.
@@ -254,3 +262,205 @@ folder.
 - **More than one person using the same copy of the app.** It isn't built for that.
 - **Recalculating outside Excel.** The app can't recalculate a saved workbook by itself. Link it with the add-in, or open
   it in Excel and save it.
+
+## Test case study
+
+This walks through one deal from start to finish, using 849 N Bunker Hill in Los Angeles. You build a baseline from the
+broker's offering memorandum (OM) alone, then revise it with comps and market data, and compare the two.
+
+Any apartment deal works. If you use another property, change the name in the prompts and file names.
+
+> **How far this has been tested.** All the prompts were run from start to finish with the
+> real agent. From stage 3 on, a stand-in for Excel that calculates the real model took Excel's place, so these exact prompts
+> haven't been tried in Excel itself. Shorter versions of the ones in stages 4, 5 and 7 have worked in Excel for Mac.
+
+You'll go through these stages:
+
+1. [Collect the files](#stage-1-collect-the-files)
+2. [Start the chat](#stage-2-start-the-chat)
+3. [Open the model in Excel](#stage-3-open-the-model-in-excel)
+4. [Clear the example deal](#stage-4-clear-the-example-deal)
+5. [Build the baseline from the OM](#stage-5-build-the-baseline-from-the-om)
+6. [Keep a copy of the baseline](#stage-6-keep-a-copy-of-the-baseline)
+7. [Revise it with comps and market data](#stage-7-revise-it-with-comps-and-market-data)
+8. [Review the result](#stage-8-review-the-result)
+
+Finish [Setup](#setup) first, including the Excel add-in, and keep the app running.
+
+### Stage 1: Collect the files
+
+The A.CRE Value-Add Apartment Acquisition Model comes with the app, in `excel-model/`. Every new chat gets a copy by itself.
+
+The deal documents go in `excel-model/case-studies/849Nbunkerhill/`. The comps are already there. Download the other two
+yourself, and save them in that folder:
+
+| Document | Where to get it | Save as |
+|---|---|---|
+| Rent comps | Comes with the app | `rent-comps.xlsx` |
+| Sales comps | Comes with the app | `sales-comps.xlsx` |
+| Colliers, Multifamily Offering Memorandum, 849 North Bunker Hill Avenue, 2024 | [PDF from the Colliers team's website](https://static1.squarespace.com/static/5c8be72a7a1fbd4abba91ff8/t/66b2612ae5f82336cd1490f4/1722966317772/849+N+Bunker+Hill+OM.pdf) | `849+N+Bunker+Hill+OM.pdf` |
+| CBRE, Los Angeles Multifamily Figures Q3 2026 | [CBRE's page](https://www.cbre.com/insights/figures/los-angeles-multifamily-figures-q3-2026), then **Download** | `Los_Angeles_Multifamily_Snapsh.pdf` |
+
+- The OM and the market report aren't in this repository because they belong to their publishers, and their terms apply.
+  Download a copy for your own use, and don't add it to git. Git ignores both files in that folder.
+- Links can change. If one stops working, search the web for `849 N Bunker Hill offering memorandum Colliers` or
+  `CBRE Los Angeles Multifamily Figures Q3 2026`.
+- The author gathered the comps from public listings on Apartments.com and Zillow. They may be out of date or incomplete,
+  and are only for this example.
+
+**Using another property?** Make a folder for it in `excel-model/case-studies/`, and add its OM, a recent market report for the
+area, and your own comps with these columns:
+
+- Rent comps: Name, Starting Rent, Beds, Sq Footage, Style, Notes
+- Sales comps: Property, Neighborhood, Units, Bldg Sq Ft, Year Built, Sale Price, Price / Unit, Price / Sq Ft, Sale Date
+
+The folder only keeps the files together. The app doesn't read it, so you attach them yourself in the next stage.
+
+**Check:** `excel-model/` has `Value-Add-Apartment-Acquisition-Model_v0.967.xlsm`.
+
+### Stage 2: Start the chat
+
+1. In the app, choose **New**.
+2. Choose **Attach** and select the OM, both comps files and the market report. You don't need to attach the model.
+   It is already in the chat.
+3. Open **Skills** under the message box and turn on `value-add-apartment-acquisition-model-v0967`.
+4. Paste this and send it. The first line becomes the chat's name. You can change it later with the pencil beside it.
+
+   ```text
+   849 N Bunker Hill, LA
+
+   Copy the Value-Add Apartment model from input/ to output/ and name the copy 849-N-Bunker-Hill-Model.xlsm. Don't change anything in it yet.
+
+   Then list the files in input/ and say in one line what each one is.
+   ```
+
+5. If the agent asks to run a command, read it, then choose **Allow**.
+
+**Check:** the **Files** panel on the right shows five files under **Input** and `849-N-Bunker-Hill-Model.xlsm` under
+**Output**.
+
+The new name matters. The add-in uses it to find this chat, and can't do that while the copy has the blank model's name.
+
+### Stage 3: Open the model in Excel
+
+1. In the **Files** panel choose **Show in Finder**, open the `output` folder, and open `849-N-Bunker-Hill-Model.xlsm`.
+   Open it from there. The panel's download button makes a separate copy.
+2. If Excel asks about macros, enable them only if you trust where the model came from. The agent doesn't need them. The
+   model's own buttons do.
+3. On the **Home** tab choose **Deal chat**.
+4. Choose **849 N Bunker Hill, LA**. It should say "Has this workbook".
+5. Press Cmd+S. The link to the chat is stored in the workbook.
+
+**Check:** the top of the panel says **Linked to this workbook**, and you can see the messages from stage 2.
+
+Send the rest of the prompts from this panel.
+
+### Stage 4: Clear the example deal
+
+The blank model comes filled in with an example deal. Paste this:
+
+```text
+Clear the example deal out of this workbook, so it's ready for a new property.
+
+- Clear only the typed-in example inputs, on every sheet including hidden ones, and the source notes that go with them.
+- Keep every formula, label, format, dropdown and switch. If an input cell holds a formula, leave it alone.
+- Don't add, delete or rename any rows or sheets.
+
+When you're done, list what you cleared, and list any assumptions from the example that are still in the model.
+```
+
+**What to expect:** many cells show `#DIV/0!` or `#N/A` afterwards, because the model has no units, price or dates yet.
+They should clear in the next stage.
+
+**Check:** the unit mix, rents and purchase price on the **Underwriting** sheet are empty. Read the list of assumptions
+that are still there. Some are inside formulas, such as renovation cost per unit and the rent increase after renovation.
+
+### Stage 5: Build the baseline from the OM
+
+```text
+Build the baseline case in this workbook from the offering memorandum only. Don't use the rent comps, sales comps, market report or the web yet.
+
+- Enter the OM's figures as stated. In column M, note the OM page for each input.
+- Where the OM doesn't give an input the model needs, don't make one up quietly. Use a simple assumption, start its note with "ASSUMPTION", and list it for me to confirm.
+- Don't type over formulas that aren't inputs. Check that sources equal uses and that the model's checks say OK.
+
+Then compare the model with the OM's own claims in a table: price, units, rent, income, expenses, NOI, cap rate, loan, debt coverage and cash flow, for both current and pro forma. Explain every difference, and point out anything in the OM that doesn't add up.
+
+Last, add a sheet called "Case comparison". Put the OM's claims in one column and the baseline's results in the next, as fixed values, including levered IRR and equity multiple.
+```
+
+This is the longest stage. Allow 10 to 15 minutes. If the agent asks to run a command or open a web page, read the request,
+then allow or deny it.
+
+**What to expect:** price, rents, expenses and the loan come from the OM. An OM often gives no exit cap rate, holding
+period, rent growth or selling costs, so those are assumptions, and they can move the IRR a lot.
+
+**Check:**
+
+- Pick three inputs and find them on the OM page named in column M.
+- Read every note that starts with ASSUMPTION. To change one, tell the agent the value you want and ask it to update the
+  "Case comparison" sheet too.
+- A match with the OM only shows that its math holds together. It doesn't show that its rents and expenses are right.
+
+### Stage 6: Keep a copy of the baseline
+
+Do this before you change anything else, so you can always go back to it.
+
+1. Press Cmd+S in Excel.
+2. Paste this:
+
+   ```text
+   I've saved the workbook. Copy output/849-N-Bunker-Hill-Model.xlsm to output/849-N-Bunker-Hill-Baseline.xlsm.
+
+   Then check that the levered IRR, equity multiple and stabilized NOI saved in the copy match the open workbook. If they don't, tell me to save again. Don't change either file.
+   ```
+
+**Check:** both files are under **Output** in the app. Keep working in `849-N-Bunker-Hill-Model.xlsm`, and leave the
+baseline file closed.
+
+### Stage 7: Revise it with comps and market data
+
+```text
+Now revise this workbook using the rent comps, sales comps and market report in input/. The baseline is saved separately.
+
+- Change only the inputs those files support. Update each changed input's note in column M with the file it came from and the reason.
+- Say which baseline inputs you kept because no file supports a change. If you use anything from the web, name the source.
+- Adjust for differences in size, age, location and concessions, or say why you can't.
+- Check that sources equal uses and that the model's checks say OK.
+
+Then add the revised results in a new column on the "Case comparison" sheet, as fixed values, with the change from the baseline beside them. Don't alter the OM and baseline columns.
+
+Show me the same comparison here: NOI, cap rates, debt coverage, levered IRR and equity multiple, baseline against revised. List each input you changed, with the old value, new value and source. Then explain which changes moved the result most.
+```
+
+**Check:**
+
+- The "Case comparison" sheet has the OM, the baseline and the revised case side by side.
+- The baseline figures there still match the ones from stage 5.
+- Each changed input names a file. Asking rents and rents after discounts aren't the same, so see how the agent treated
+  specials in the rent comps.
+
+### Stage 8: Review the result
+
+1. Press Cmd+S to save the revised model.
+2. Ask about anything that looks off. For example:
+
+   ```text
+   Which three assumptions matter most to the levered IRR? Test each one a little higher and lower without leaving the changes in the model.
+   ```
+
+3. Check the inputs yourself before you use the numbers. The agent can misread a table or choose a weak comp. Your results
+   will differ from someone else's, and from one run to the next, because the assumptions can differ.
+
+### If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| You don't like a change | Use Edit > Undo in Excel, more than once if needed. If that doesn't go back far enough, close the workbook without saving and open it again |
+| You saved a change you don't want | For the baseline, copy `849-N-Bunker-Hill-Baseline.xlsm`. For the untouched model, ask the agent to copy it from `input/` again under a new name |
+| The panel asks which deal this is | Choose **849 N Bunker Hill, LA**. This happens the first time, and after you rename or copy the workbook |
+| "Can't reach the app" | Start the app again. The panel reconnects by itself |
+| The agent says no workbook is linked | Open **Deal chat** in the workbook and wait for **Linked to this workbook**, then send the message again |
+| "Excel didn't answer in time" | Finish editing any cell and close any open dialog in Excel. Then ask the agent to check the cells it was changing before it continues |
+| The reply stops with an error | Send "Check what is already in the workbook, then carry on" |
+| The agent edits a file, not the open workbook | Stop it, check the panel says **Linked to this workbook**, and tell it to use the open workbook |

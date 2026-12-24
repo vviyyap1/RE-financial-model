@@ -3,8 +3,9 @@
 A local web app where a real estate analyst works on deals with an agent. The agent runs on the
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview).
 
-**Setting it up on your own Mac?** Follow [SETUP.md](SETUP.md). It covers installing, your Claude API key, the Excel
-add-in and fixing problems. The rest of this page is for people who work on the code.
+**Setting it up on your own Mac?** Follow [SETUP.md](SETUP.md). [Setup](SETUP.md#setup) covers installing, your Claude
+API key, the Excel add-in and fixing problems. [Test case study](SETUP.md#test-case-study) then takes one apartment deal
+from the offering memo to a revised model. The rest of this page is for people who work on the code.
 
 ## Run it
 
@@ -72,7 +73,7 @@ The app has no user accounts, so it only accepts connections from the computer i
 | `web/src/excel/` | The add-in's panel, and what it does in the workbook |
 | `excel-addin/` | The add-in's manifest and installer |
 | `skills/skills/<name>/SKILL.md` | Skills you wrote or uploaded, with their other files |
-| `excel-model/` | Your Excel models. Each new chat gets its own copy. Not in git, except its README |
+| `excel-model/` | Blank Excel models. Each new chat gets its own copy. `case-studies/` has the test case study's files. Git only tracks the ones listed in `.gitignore` |
 | `data/` | Chats and deal files. Not in git |
 
 Everything the app stores is in `data/`:
@@ -116,10 +117,20 @@ description, at the top level or inside one folder. Then turn it on in a chat fr
 ## Credits
 
 `skills/skills/value-add-apartment-acquisition-model-v0967/` is the operator skill for the Value-Add Apartment Acquisition
-Model, with a copy of the model. Both are by [Adventures in CRE](https://www.adventuresincre.com/) (A.CRE), and the model's
-author is Spencer Burton. Copyright (c) Adventures in CRE, LLC. All rights reserved. They are shared here free of charge
+Model, with a copy of the model. The same model is in `excel-model/`. All of these are by
+[Adventures in CRE](https://www.adventuresincre.com/) (A.CRE), and the model's author is Spencer Burton. Copyright (c) Adventures in CRE, LLC. All rights reserved. They are shared here free of charge
 under [A.CRE's own licence](skills/skills/value-add-apartment-acquisition-model-v0967/LICENSE.txt), which you must follow
 if you use or share them. Among other things, you may not charge for them, and you must keep that licence, the credits
 and the model's Version tab.
 
-This project isn't affiliated with or endorsed by Adventures in CRE.
+The [test case study](SETUP.md#test-case-study) uses these documents:
+
+| Document | Produced by | In this repository |
+|---|---|---|
+| "Multifamily Offering Memorandum, 849 North Bunker Hill Avenue, Los Angeles, CA 90012", 2024 | Colliers International Greater Los Angeles, Inc., Ghobadi Multifamily Investment Team | No. [PDF on the team's website](https://static1.squarespace.com/static/5c8be72a7a1fbd4abba91ff8/t/66b2612ae5f82336cd1490f4/1722966317772/849+N+Bunker+Hill+OM.pdf) |
+| "Figures, Los Angeles Multifamily, Q3 2026" | CBRE Research, CBRE, Inc. It names CBRE Econometric Advisors, MSCI Real Capital Analytics and Oxford Economics as its sources | No. [CBRE's page](https://www.cbre.com/insights/figures/los-angeles-multifamily-figures-q3-2026) |
+| `rent-comps.xlsx` and `sales-comps.xlsx` | The author of this project, from public listings on Apartments.com and Zillow. They may be out of date or incomplete, and are only for the example | Yes, in `excel-model/case-studies/849Nbunkerhill/` |
+
+Each document belongs to its owner. Naming them here gives no permission to copy them.
+
+This project isn't affiliated with or endorsed by Adventures in CRE, Colliers, CBRE, Apartments.com or Zillow.
