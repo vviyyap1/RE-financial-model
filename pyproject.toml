@@ -1,0 +1,21 @@
+[project]
+name = "re-financial-model"
+version = "0.1.0"
+description = "Agent workspace for real estate financial analysts"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "claude-agent-sdk>=0.2.204",
+    "fastapi>=0.168",
+    "openpyxl>=3.1.5",
+    "python-multipart>=0.0.20",
+    "pyyaml>=6.0",
+    "uvicorn>=0.58",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.28", "pytest>=9.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

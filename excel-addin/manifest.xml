@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+  <Id>d34418ff-ddfe-413c-b9f8-5c1840508255</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>RE Financial Model</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="RE Financial Model"/>
+  <Description DefaultValue="Link this workbook to its deal chat, and let the agent read, calculate and fill cells."/>
+  <IconUrl DefaultValue="https://localhost:8011/addin/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://localhost:8011/addin/icon-64.png"/>
+  <SupportUrl DefaultValue="https://localhost:8011/"/>
+  <AppDomains>
+    <AppDomain>https://localhost:8011</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Workbook"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.14">
+      <Set Name="ExcelApi"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:8011/excel.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Workbook">
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="Name"/>
+            <Description resid="GetStarted"/>
+            <LearnMoreUrl resid="Home"/>
+          </GetStarted>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="REModel.Group">
+                <Label resid="Name"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon16"/>
+                  <bt:Image size="32" resid="Icon32"/>
+                  <bt:Image size="80" resid="Icon80"/>
+                </Icon>
+                <Control xsi:type="Button" id="REModel.Open">
+                  <Label resid="Button"/>
+                  <Supertip>
+                    <Title resid="Button"/>
+                    <Description resid="Tip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon16"/>
+                    <bt:Image size="32" resid="Icon32"/>
+                    <bt:Image size="80" resid="Icon80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>REModel.Pane</TaskpaneId>
+                    <SourceLocation resid="Pane"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon16" DefaultValue="https://localhost:8011/addin/icon-16.png"/>
+        <bt:Image id="Icon32" DefaultValue="https://localhost:8011/addin/icon-32.png"/>
+        <bt:Image id="Icon80" DefaultValue="https://localhost:8011/addin/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Pane" DefaultValue="https://localhost:8011/excel.html"/>
+        <bt:Url id="Home" DefaultValue="https://localhost:8011/"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Name" DefaultValue="RE Financial Model"/>
+        <bt:String id="Button" DefaultValue="Deal chat"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Tip" DefaultValue="Link this workbook to its deal chat and work on it with the agent."/>
+        <bt:String id="GetStarted" DefaultValue="Choose Deal chat on the Home tab to link this workbook to its chat."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

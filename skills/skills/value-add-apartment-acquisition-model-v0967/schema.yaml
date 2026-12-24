@@ -1,0 +1,342 @@
+# A.CRE Value-Add Apartment Acquisition Model v0.967 — Cell Schema
+# Source of truth for all input and output cells. Consult before reading or writing.
+#
+# Sanity-range philosophy: we do NOT use sanity_range fields. Instead, every
+# input has source_required: true and (where applicable) a placeholder_note
+# carrying the template's placeholder value. The skill never invents
+# industry-norm sanity bands — it uses sourced values, falls back to the
+# template placeholder with disclosure, or to a defensible best-guess with
+# disclosure. See SKILL.md Step 5 for the full statement.
+#
+# Range entries (e.g., "Underwriting!G114:G119") describe one field repeated
+# across a table's rows; each cell in the range is an input.
+#
+# Font colors in this file: blue inputs are indexed color 12 (or RGB FF0000FF);
+# grey helper cells are RGB FFE6E6E6.
+
+model:
+  name: A.CRE Value-Add Apartment Acquisition Model
+  version: "0.967"
+  file: Value-Add-Apartment-Acquisition-Model_v0.967.xlsm
+  author: Spencer Burton
+  primary_input_sheets: ["Underwriting", "Detail Expenses"]   # Detail Expenses only when A135 = 0 (Detailed)
+  report_sheets: ["Summary", "Annual Cash Flow", "Version"]   # Summary has text inputs F6:F16 and image frame L5
+  hidden_sheets_do_not_unhide: ["Annual Cash Flow", "Detail Expenses"]  # visibility controlled by macros
+  backend_engine_sheets_do_not_modify: ["Underwriting!EW:UU"]  # S-curve, funding, loans, growth, fees, waterfall, roll engine
+  input_zone: "Underwriting!B:K (values), Underwriting!M (assumption notes — write one per changed input)"
+  cash_flow_grid:
+    sheet: Underwriting
+    column_range: "S:EU"
+    columns_explanation: "S = month 0 (closing); T = month 1; ... through month 132. Dates in row 216 (used by every XIRR)."
+    output_rows:
+      gross_potential_rent: 120
+      effective_gross_revenue: 134
+      total_opex: 146
+      noi: 148
+      cash_flow_from_operations: 153
+      debt_service: 160
+      cash_flow_after_financing: 162
+      lender_reserve_release: 225
+      loan_payoffs: 226
+      net_unlevered_cf: 228
+      net_levered_cf: 229
+      gp_net_cf: 254
+      lp_net_cf: 255
+    writable_rows_exceptions:
+      - "S75:EI75 — forward index curve (hardcoded; refresh). EJ75:EU75 carry the last value forward by formula."
+      - "S87:EU87 — refi index curve (blue, =S75 by default; keep unless the refi uses a different index)"
+      - "T151:EU151 — other capex (monthly $)"
+      - "T112:EU113 — monthly vacancy / credit loss, only when E132 = Detailed"
+      - "Cost rows 24–43, 47–48 monthly cells, only when that row's method = Detail"
+
+named_ranges:
+  Analysis_Period: {anchor: "'Underwriting'!$K$19", do_not_modify: true, note: "= D168 sale month"}
+  Units: {anchor: "'Underwriting'!$K$13", do_not_modify: true, note: "=C120 (sum of C114:C119)"}
+  Units_SF: {anchor: "'Underwriting'!$K$14", do_not_modify: true}
+  Project_Cost_Total: {anchor: "'Underwriting'!$K$49", do_not_modify: true}
+  Stabilization_Month: {anchor: "'Underwriting'!$EY$108", do_not_modify: true}
+  Toggle_Refi_Sell: {anchor: "'Underwriting'!$A$84", do_not_modify: true, note: "0 = Sell, 1 = Refi. Macro-written; direct write changes math but not row visibility."}
+  "REFI?": {anchor: "'Underwriting'!$B$85", do_not_modify: true, note: "TRUE only if Refi selected and an initial loan term ends before analysis end. Name breaks LibreOffice — see SKILL.md Step 4."}
+  OpEx_Underwriting_Type: {anchor: "'Underwriting'!$A$135", do_not_modify: true, note: "1 = Basic, 0 = Detailed. Macro-written; see inputs.md § Macros."}
+  "GP_Only?": {anchor: "'Underwriting'!$G$62", do_not_modify: true, note: "Formula =H62=1 — TRUE only when GP share is 100%. Not a checkbox. Name breaks LibreOffice."}
+  "GP_CatchUp?": {anchor: "'Underwriting'!$A$242", do_not_modify: true, note: "=AND(F242=\"Yes\",J242<J237). Name breaks LibreOffice."}
+  Toggle_Annual_Report: {anchor: "'Summary'!$A$35", do_not_modify: true, note: "0 = Show, 1 = Hide Annual Cash Flow."}
+  Range_Months: {anchor: "OFFSET('Underwriting'!$T$19,0,0,1,Analysis_Period)", do_not_modify: true}
+  Range_NOI: {anchor: "OFFSET('Underwriting'!$T$148,0,0,1,Analysis_Period)", do_not_modify: true}
+  Range_CFAF: {anchor: "OFFSET('Underwriting'!$T$162,0,0,1,Analysis_Period)", do_not_modify: true}
+  Items_Acquisition_Costs: {anchor: "'Underwriting'!$EZ$28", do_not_modify: true}
+  Items_Hard_Costs: {anchor: "'Underwriting'!$EZ$35", do_not_modify: true}
+  Items_Soft_Costs: {anchor: "'Underwriting'!$EZ$43", do_not_modify: true}
+  Items_Unit_Type: {anchor: "'Underwriting'!$EZ$113", do_not_modify: true}
+  Items_Other_Income: {anchor: "'Underwriting'!$EZ$125", do_not_modify: true}
+  OpEx_1_to_7: {anchor: "'Underwriting'!$G$136:$G$142", do_not_modify: true, note: "Names OpEx_1..OpEx_7 (in-place)"}
+  OpEx_10_to_70: {anchor: "'Underwriting'!$I$136:$I$142", do_not_modify: true, note: "Names OpEx_10..OpEx_70 (post-reno)"}
+  OpEx_Ins_Tax: {anchor: "OpEx_Ins G144, OpEx_Ins0 I144, OpEx_Tax G145, OpEx_Tax0 I145", do_not_modify: true}
+  OpEx_Det_family: {anchor: "'Detail Expenses'!F/M rows 33,50,64,73,88,96,101,116,131", do_not_modify: true, note: "Targets of =OpEx_x_Det links in Detailed mode"}
+  Nav_family: {anchor: "Nav_Description B6:K18, Nav_Investment_CF B20:K95, Nav_Subsequent_Financing A86:A95, Nav_Operating_CF B101:K162, Nav_Reversion_CF B163:K210, Nav_Returns B213:K234, Nav_Waterfall B235:K256, Nav_Controllable_Expenses 'Detail Expenses'!B9:N104, Nav_Fixed_Expenses 'Detail Expenses'!B105:N136", do_not_modify: true}
+  Rel_family: {anchor: "Rel_Acquisition_Costs A28, Rel_Hard_Costs A35, Rel_Soft_Costs A44, Rel_Unit_Type A120, Rel_Other_Income A130, Rel_Other_Income2 A181", do_not_modify: true, note: "Macro anchors for add/delete rows"}
+  Unit_label_family: {anchor: "Unit_Measure C261, Unit_Measure_Land D261, Per_Unit_Measure E261, Unit_Type C265, Unit_Type_Plural E265, Per_Unit_Type D265, Units_SF_M2 'Detail Expenses'!G9", do_not_modify: true}
+  ignore: "_xlfn.IFERROR, _xlfn.NORM.DIST, _xlfn.SINGLE are Excel future-function placeholders — not real names; never edit."
+
+inputs:
+  # ---------- Property description ----------
+  unit_of_measure: {cell: "Underwriting!F7", type: enum, options: [SF, M2], units: text, description: "Area unit", source_required: true, placeholder_note: "Template ships with SF.", required: true}
+  unit_type: {cell: "Underwriting!G7", type: enum, options: [Unit, Bed, Room, Door], units: text, description: "Rentable unit label (list from C266:C269)", source_required: true, placeholder_note: "Template ships with Unit.", required: true}
+  company_name: {cell: "Underwriting!K7", type: text, units: text, description: "Sponsor company", source_required: true, placeholder_note: "[COMPANY NAME]", required: false}
+  investment_name: {cell: "Underwriting!F8", type: text, units: text, description: "Property name", source_required: true, placeholder_note: "[Investment Name]", required: true}
+  county: {cell: "Underwriting!K8", type: text, units: text, description: "County", source_required: true, placeholder_note: "[County]", required: false}
+  street_address: {cell: "Underwriting!F9", type: text, units: text, description: "Street address", source_required: true, placeholder_note: "[Street Address]", required: false}
+  state: {cell: "Underwriting!K9", type: text, units: text, description: "State", source_required: true, placeholder_note: "[State]", required: false}
+  city: {cell: "Underwriting!F10", type: text, units: text, description: "City", source_required: true, placeholder_note: "[City]", required: false}
+  zip: {cell: "Underwriting!K10", type: text, units: text, description: "Zip", source_required: true, placeholder_note: "[Zip Code]", required: false}
+  land_area: {cell: "Underwriting!F11", type: number, units: acres_or_hectares, description: "Land area", source_required: true, placeholder_note: "Template ships with 4.5 (acres; hectares if F7 = M2).", required: false}
+  buildings: {cell: "Underwriting!K11", type: number, units: count, description: "# buildings", source_required: true, placeholder_note: "Template ships with 1.", required: false}
+  stories: {cell: "Underwriting!K12", type: number, units: count, description: "Average # of stories", source_required: true, placeholder_note: "Template ships with 4.", required: false}
+  gross_building_area: {cell: "Underwriting!F14", type: number, units: sf, description: "GBA", source_required: true, placeholder_note: "Template ships with 320,938.", required: false}
+  structured_parking: {cell: "Underwriting!K15", type: number, units: spaces, description: "Structured parking", source_required: true, placeholder_note: "Template ships with 285.", required: false}
+  surface_parking: {cell: "Underwriting!K16", type: number, units: spaces, description: "Surface parking", source_required: true, placeholder_note: "Template ships with 55.", required: false}
+  year_built: {cell: "Underwriting!F17", type: number, units: year, description: "Year built", source_required: true, placeholder_note: "Template ships with 2002.", required: false}
+  year_renovated: {cell: "Underwriting!K17", type: text, units: year, description: "Year renovated", source_required: true, placeholder_note: "Template ships with NA.", required: false}
+  analysis_start_date: {cell: "Underwriting!F18", type: date, units: date, description: "Closing / analysis start (month 0)", source_required: true, placeholder_note: "Template ships with 1/1/2026. Always replace with anticipated close month.", required: true}
+
+  # ---------- Budget (rows 24–48). E/F start/end months: 0 = closing ----------
+  acquisition_item_names: {cell: "Underwriting!B25:B27", type: text, units: text, description: "Acquisition cost labels (B24 'Purchase Price' is fixed)", source_required: true, placeholder_note: "Closing Costs, [Item], [Item]", required: false}
+  acquisition_start_end: {cell: "Underwriting!E24:F27", type: number, units: month_number, description: "Start/end month per acquisition line", source_required: true, placeholder_note: "0/0 (at closing).", required: true}
+  acquisition_method: {cell: "Underwriting!G24:G27", type: enum, options: [Straight-Line, S-Curve, Detail], units: text, description: "Spread method", source_required: true, placeholder_note: "Straight-Line.", note: "Detail = user overwrites monthly cells in that row; overwritten formulas are not restored by switching back.", required: true}
+  purchase_price: {cell: "Underwriting!K24", type: number, units: usd, description: "Purchase price", source_required: true, placeholder_note: "Template ships with $62,500,000 (illustrative). Always replace.", required: true}
+  closing_costs: {cell: "Underwriting!K25", type: number, units: usd, formula_default: "=K24*0.005", description: "Closing costs", source_required: true, placeholder_note: "0.5% of price; acceptable starting point with disclosure.", note: "Keep formula structure; change only the % driver.", required: true}
+  other_acquisition_costs: {cell: "Underwriting!K26:K27", type: number, units: usd, description: "Other acquisition costs", source_required: true, placeholder_note: "0.", required: false}
+  hard_item_names: {cell: "Underwriting!B31:B34", type: text, units: text, description: "Hard cost labels", source_required: true, placeholder_note: "Renovation Costs, Other Renovation Costs, [Item], [Item]", required: false}
+  hard_start_end: {cell: "Underwriting!E31:F34", type: number, units: month_number, description: "Start/end month", source_required: true, placeholder_note: "1/18 (row 34: 0/0).", note: "Ignored when method = Schedule (follows units renovated, driven by K104:K105).", required: true}
+  hard_method: {cell: "Underwriting!G31:G34", type: enum, options: [Schedule, Straight-Line, S-Curve, Detail], units: text, description: "Spread method", source_required: true, placeholder_note: "Schedule.", required: true}
+  renovation_costs: {cell: "Underwriting!K31", type: number, units: usd, formula_default: "=+Units*15000", description: "Unit renovation budget", source_required: true, placeholder_note: "$15,000/unit — illustrative. Always replace from scope/bids.", note: "Keep formula structure, change $/unit driver. Run renovation ROI test.", required: true}
+  other_hard_costs: {cell: "Underwriting!K32:K34", type: number, units: usd, description: "Other renovation / hard costs", source_required: true, placeholder_note: "0.", required: false}
+  soft_item_names: {cell: "Underwriting!B38:B42", type: text, units: text, description: "Soft cost labels (B43 'Const. Mgmt' is fixed black text)", source_required: true, placeholder_note: "A&E, Construction Management, Permitting, Rebranding/Marketing, [Item]", required: false}
+  soft_start_end: {cell: "Underwriting!E38:F43", type: number, units: month_number, description: "Start/end month", source_required: true, placeholder_note: "1/18 (row 42: 0/0).", required: true}
+  soft_method: {cell: "Underwriting!G38:G43", type: enum, options: [Schedule, Straight-Line, S-Curve, Detail], units: text, description: "Spread method", source_required: true, placeholder_note: "Schedule.", required: true}
+  architecture_engineering: {cell: "Underwriting!K38", type: number, units: usd, formula_default: "=+K35*0.04", description: "A&E", source_required: true, placeholder_note: "4% of hard costs.", note: "Keep structure; change %.", required: true}
+  construction_management: {cell: "Underwriting!K39", type: number, units: usd, formula_default: "=+K35*0.015", description: "Construction management", source_required: true, placeholder_note: "1.5% of hard costs.", required: true}
+  permitting: {cell: "Underwriting!K40", type: number, units: usd, formula_default: "=+Units*250", description: "Permitting", source_required: true, placeholder_note: "$250/unit.", required: true}
+  rebranding_marketing: {cell: "Underwriting!K41", type: number, units: usd, description: "Rebranding / marketing", source_required: true, placeholder_note: "$380,000.", required: true}
+  other_soft_cost: {cell: "Underwriting!K42", type: number, units: usd, description: "Other soft cost", source_required: true, placeholder_note: "0.", required: false}
+  const_mgmt_row43: {cell: "Underwriting!K43", type: number, units: usd, formula_default: "=SUM(K38:K42,K35)*0.03", description: "'Const. Mgmt' — 3% of hard + soft", source_required: true, placeholder_note: "3% of hard+soft ($156,075 at template).", note: "ASK the user what this represents (delete macro refers to it as GP fee). Avoid double-counting with row 39 and GP fees F237/G238.", required: true}
+  lender_reserves: {cell: "Underwriting!K47", type: number, units: usd, formula_default: "=SUM(T144:AE145,T150:AE150)", description: "Lender reserves (Y1 taxes + insurance + capex reserves)", source_required: true, placeholder_note: "Formula default ($731,250 at template).", note: "Keep unless the term sheet specifies a reserve.", required: true}
+  lender_reserves_method: {cell: "Underwriting!D47", type: enum, options: [Straight-Line, Detail], units: text, description: "Reserve funding method", source_required: true, placeholder_note: "Straight-Line.", note: "E47/F47 are formulas tied to row 48 — do not edit.", required: true}
+  lender_reserve_release_month: {cell: "Underwriting!G47", type: number, units: month_number, formula_default: "=Analysis_Period", description: "Release month", source_required: true, placeholder_note: "At sale.", required: true}
+  lender_reserve_pct_released: {cell: "Underwriting!H47", type: number, units: decimal, description: "% released", source_required: true, placeholder_note: "1 (100%).", required: true}
+  financing_costs: {cell: "Underwriting!K48", type: number, units: usd, description: "Financing costs", source_required: true, placeholder_note: "$225,000. Source from loan quote.", required: true}
+  financing_costs_timing: {cell: "Underwriting!D48:F48", type: mixed, units: "method / month", description: "Method and start/end", source_required: true, placeholder_note: "Straight-Line, 0/0.", required: true}
+
+  # ---------- Capital stack ----------
+  gp_funding_order: {cell: "Underwriting!D62", type: enum, options: [1, 2, 3, 4], units: rank, description: "GP equity funding order", source_required: true, placeholder_note: "1.", required: true}
+  lp_funding_order: {cell: "Underwriting!D63", type: enum, options: [1, 2, 3, 4], units: rank, description: "LP equity funding order", source_required: true, placeholder_note: "2.", required: true}
+  gp_equity_share: {cell: "Underwriting!H62", type: number, units: decimal, description: "GP share of equity", source_required: true, placeholder_note: "5%.", note: "If changed, revisit Tier-1 split J242 (hardcoded 5%) — mismatch triggers catch-up. H62 = 100% makes GP_Only? TRUE (LP returns show NA).", required: true}
+  loan_names: {cell: "Underwriting!B67:B68", type: text, units: text, description: "Initial loan labels", source_required: true, placeholder_note: "Senior Loan / Junior Loan.", required: false}
+  senior_funding_order: {cell: "Underwriting!D67", type: enum, options: [1, 2, 3, 4], units: rank, description: "Senior loan funding order", source_required: true, placeholder_note: "3.", required: true}
+  junior_funding_order: {cell: "Underwriting!D68", type: enum, options: [1, 2, 3, 4], units: rank, description: "Junior loan funding order", source_required: true, placeholder_note: "4.", required: true}
+  exit_fee: {cell: "Underwriting!E67:E68", type: number, units: decimal, description: "Exit fee senior/junior", source_required: true, placeholder_note: "0. Always source from loan quote.", required: true}
+  ltc: {cell: "Underwriting!H67:H68", type: number, units: decimal, description: "LTC senior/junior — applied to Total Uses K58", source_required: true, placeholder_note: "60% / 0%. Always source from loan quote.", note: "Not loan-to-price; G67 shows loan-to-purchase-price.", required: true}
+  senior_term: {cell: "Underwriting!F76", type: number, units: months, formula_default: "=IF(Toggle_Refi_Sell=0,Analysis_Period,F19)", description: "Senior term", source_required: true, placeholder_note: "Formula default.", note: "Keep unless loan quote term differs.", required: true}
+  senior_io: {cell: "Underwriting!G76", type: number, units: months, formula_default: "=+F76", description: "Senior IO period (≤ term)", source_required: true, placeholder_note: "Full term IO.", required: true}
+  senior_amort: {cell: "Underwriting!H76", type: number, units: months, description: "Amortization (≥ term, ≤ 1200)", source_required: true, placeholder_note: "360.", required: true}
+  senior_fixed_rate: {cell: "Underwriting!I76", type: number, units: decimal, description: "Fixed rate (used only if J76 = Fixed Rate)", source_required: true, placeholder_note: "5.5%.", required: true}
+  senior_rate_type: {cell: "Underwriting!J76", type: enum, options: [Fixed Rate, Variable Rate], units: text, description: "Rate type", source_required: true, placeholder_note: "Variable Rate.", required: true}
+  senior_spread: {cell: "Underwriting!K76", type: number, units: basis_points, description: "Spread over row-75 index", source_required: true, placeholder_note: "200 (= 2.00%). Enter bps, not decimal.", required: true}
+  junior_terms: {cell: "Underwriting!F77:K77", type: mixed, units: "months / months / months / decimal / text / bps", formula_default: "F77 =F76; G77 =+F77", description: "Junior term, IO, amort, rate, type, spread", source_required: true, placeholder_note: "=F76, =F77, 360, 10%, Variable, 600.", required: true}
+  rate_index: {cell: "Underwriting!R75", type: enum, options: [1 mo. LIBOR, 3 Mo. USD LIBOR, 30-Day Term SOFR, Other], units: text, description: "Index label", source_required: true, placeholder_note: "30-Day Term SOFR.", required: true}
+  forward_curve: {cell: "Underwriting!S75:EI75", type: number, units: decimal_per_month_column, description: "Monthly forward index curve, months 0–120", source_required: true, placeholder_note: "Hardcoded template curve — stale. Refresh from source in T74 (Chatham Financial) or the A.CRE Intelligence Hub rates source.", note: "EJ75:EU75 are carry-forward formulas (=prior cell); leave them.", required: true}
+  refi_loan_names: {cell: "Underwriting!B88:B89", type: text, units: text, description: "Subsequent loan labels", source_required: true, placeholder_note: "Senior Loan 2 / Junior Loan 2.", required: false}
+  refi_rate_index: {cell: "Underwriting!R87", type: enum, options: [1 mo. LIBOR, 3 Mo. USD LIBOR, SOFR, Other], units: text, formula_default: "=R75", description: "Refi index label", source_required: true, placeholder_note: "Inherits R75.", required: false}
+  refi_forward_curve: {cell: "Underwriting!S87:EU87", type: number, units: decimal_per_month_column, formula_default: "=S75 (each column links to row 75)", description: "Index curve for subsequent loans", source_required: true, placeholder_note: "Inherits row 75.", note: "Keep unless the refi uses a different index.", required: false}
+  refi_ltc: {cell: "Underwriting!D88:D89", type: number, units: decimal, description: "Refi senior/junior LTC — applied to K49", source_required: true, placeholder_note: "66% / 0%.", note: "Only active when Toggle_Refi_Sell = 1 and REFI? TRUE.", required: false}
+  refi_terms: {cell: "Underwriting!G88:K89", type: mixed, units: "months / months / decimal / text / bps", description: "Refi IO, amort, rate, type, spread", source_required: true, placeholder_note: "0, 360, 6%/8%, Fixed, 250/400.", required: false}
+  refi_fees: {cell: "Underwriting!F93:F94", type: number, units: decimal, description: "Refi loan fees %", source_required: true, placeholder_note: "1% / 1%.", required: false}
+
+  # ---------- Growth and roll ----------
+  growth_rates: {cell: "Underwriting!D104:H109", type: number, units: decimal_per_year, description: "Years 2–6 growth: current rent, post-reno rent, other income, opex ex-tax, taxes, capex", source_required: true, placeholder_note: "2.5% all. Acceptable starting point with disclosure.", note: "Year 1 (C) = 0; growth begins month 13. Years 7–10 reuse the year-6 rate (backend uses MIN(year,6)).", required: true}
+  begin_roll: {cell: "Underwriting!K104", type: number, units: month_number, description: "First month of renovation roll (0–132)", source_required: true, placeholder_note: "1. Always replace from business plan.", required: true}
+  complete_roll: {cell: "Underwriting!K105", type: number, units: month_number, description: "Last month of roll (K104–132)", source_required: true, placeholder_note: "24. Always replace.", note: "Drives renovation timing (Schedule), roll-to-market AND sale month on Sell (D168 = K105+12).", required: true}
+  custom_roll_label: {cell: "Underwriting!K108", type: enum, options: ["Yes", "No"], units: text, description: "Custom Roll? — label only, no formula reads it", source_required: true, placeholder_note: "No.", note: "Custom roll = overwrite PS114:PS119 across (advanced, confirm with user).", required: false}
+
+  # ---------- Unit mix & revenue ----------
+  unit_type_names: {cell: "Underwriting!B114:B119", type: text, units: text, description: "Unit type names", source_required: true, placeholder_note: "Studio, 1Bd/1Ba, 1Bd/1.5Ba, 2Bd/2Ba, 2Bd/2.5Ba, [Unit Type].", required: true}
+  unit_counts: {cell: "Underwriting!C114:C119", type: number, units: units, description: "# units per type", source_required: true, placeholder_note: "60 each (300 total). Always replace from rent roll.", required: true}
+  unit_avg_sf: {cell: "Underwriting!D114:D119", type: number, units: sf, description: "Avg SF per type", source_required: true, placeholder_note: "600 / 750 / 800 / 950 / 1,100 / 0.", required: true}
+  pct_renovated: {cell: "Underwriting!E114:E119", type: number, units: decimal, description: "% already renovated at close", source_required: true, placeholder_note: "0. Always replace.", note: "Weighted E120 = 100% flips K109 to Stabilized.", required: true}
+  in_place_rent: {cell: "Underwriting!G114:G119", type: number, units: usd_per_unit_per_month, description: "In-place rent", source_required: true, placeholder_note: "1,250 / 1,500 / 1,575 / 1,710 / 1,925. Always replace from rent roll.", required: true}
+  post_reno_rent: {cell: "Underwriting!I114:I119", type: number, units: usd_per_unit_per_month, formula_default: "=G×1.15 (I119 = 0)", description: "Post-renovation rent", source_required: true, placeholder_note: "In-place ×1.15 — NEVER keep without rent comps.", note: "Largest value driver. Replace per type with comp-supported rent; premium may differ by type.", required: true}
+  downtime: {cell: "Underwriting!E121", type: number, units: fraction_of_month, description: "Downtime vacancy per renovated unit", source_required: true, placeholder_note: "1 month.", required: true}
+  lease_length: {cell: "Underwriting!E122", type: number, units: months, description: "Lease length", source_required: true, placeholder_note: "13.", required: true}
+  concessions: {cell: "Underwriting!G122, Underwriting!I122", type: number, units: months_free_per_lease, description: "Concessions in-place (G) / stabilized (I)", source_required: true, placeholder_note: "1 / 0. Source from T12.", note: "Divided by lease length E122.", required: true}
+  model_units: {cell: "Underwriting!G123, Underwriting!I123", type: number, units: units, description: "Non-revenue units in-place (G) / stabilized (I)", source_required: true, placeholder_note: "2 / 2.", required: true}
+  other_income_names: {cell: "Underwriting!B126:B129", type: text, units: text, description: "Other income labels", source_required: true, placeholder_note: "RUBS, Other Income, Parking Income, [Other Income Item].", required: false}
+  other_income: {cell: "Underwriting!G126:G129, Underwriting!I126:I129", type: number, units: usd_per_unit_per_month, description: "Other income in-place G / stabilized I", source_required: true, placeholder_note: "30/45, 25/30, 0/10, 0/0.", note: "$/unit/MONTH across ALL units (C120).", required: true}
+  vacancy_method: {cell: "Underwriting!E132", type: enum, options: [Standard, Detailed], units: text, description: "Vacancy method", source_required: true, placeholder_note: "Standard.", note: "Detailed: monthly rows 112–113 become overwritable.", required: true}
+  general_vacancy: {cell: "Underwriting!G132, Underwriting!I132", type: number, units: decimal_of_TPI, description: "General vacancy in-place (G) / stabilized (I)", source_required: true, placeholder_note: "7% / 5%. Source from submarket.", required: true}
+  credit_loss_in_place: {cell: "Underwriting!G133", type: number, units: decimal_of_TPI, description: "Credit loss in-place", source_required: true, placeholder_note: "1%.", required: true}
+  credit_loss_stabilized: {cell: "Underwriting!I133", type: number, units: decimal_of_TPI, formula_default: "=+G133", description: "Credit loss stabilized", source_required: true, placeholder_note: "=G133.", note: "Keep unless plan improves collections.", required: true}
+  monthly_vacancy_detail: {cell: "Underwriting!T112:EU113", type: number, units: decimal, description: "Monthly vacancy / credit loss (Detailed only)", source_required: true, placeholder_note: "Interpolated formulas.", required: false}
+
+  # ---------- Opex & capex ($/unit/YEAR unless noted) ----------
+  opex_in_place: {cell: "Underwriting!G136:G145", type: number, units: usd_per_unit_per_year, description: "R&M, Payroll, G&A, Marketing, Utilities, Contract, Make Ready, Mgmt fee (G143 % of EGR), Insurance, Taxes — in-place", source_required: true, placeholder_note: "350,1100,300,250,700,250,200,3%,275,1800. Always replace from T12.", note: "In Detailed mode G136:G142,G144:G145 become links — enter on Detail Expenses col E instead.", required: true}
+  opex_post_reno: {cell: "Underwriting!I136:I145", type: number, units: usd_per_unit_per_year, description: "Same lines — post-renovation", source_required: true, placeholder_note: "Same as in-place except taxes 2,400.", note: "Taxes I145: reassessment after purchase. Detailed mode: Detail Expenses col L.", required: true}
+  capex_labels: {cell: "Underwriting!B150:B151", type: text, units: text, description: "Capex line labels", source_required: true, placeholder_note: "Capital Reserves / Other Capital Expenditures.", required: false}
+  capital_reserves: {cell: "Underwriting!G150, Underwriting!I150", type: number, units: usd_per_unit_per_year, description: "Capex reserves in-place / post", source_required: true, placeholder_note: "$200/unit.", required: true}
+  other_capex_snapshot: {cell: "Underwriting!J151:K151", type: number, units: usd_per_year, description: "Other capex in the in-place (J) / stabilized (K) annual snapshot", source_required: true, placeholder_note: "0.", note: "Feeds J152:K152 and the in-place reversion column (I202). The monthly cash flow uses T151:EU151.", required: false}
+  other_capex: {cell: "Underwriting!T151:EU151", type: number, units: usd_per_month, description: "Other capex (monthly)", source_required: true, placeholder_note: "0.", required: false}
+  detail_expenses_in_place: {cell: "Detail Expenses!E (line items)", type: number, units: usd, description: "Line-item opex in-place (Detailed mode only)", source_required: true, placeholder_note: "Template line items.", required: false}
+  detail_expenses_post_reno: {cell: "Detail Expenses!L (line items)", type: number, units: usd, description: "Line-item opex post-reno (Detailed mode only)", source_required: true, placeholder_note: "Template line items.", required: false}
+  detail_expenses_history: {cell: "Detail Expenses!Q:U", type: number, units: usd, description: "T12 / operating history vs underwriting", source_required: true, placeholder_note: "Template history.", required: false}
+
+  # ---------- Reversion ----------
+  sale_month: {cell: "Underwriting!D168", type: number, units: month_number, formula_default: "=IF(Toggle_Refi_Sell=1,120,K105+12)", description: "Sale month (= Analysis_Period, 12–120)", source_required: true, placeholder_note: "36 at template.", note: "To change hold on Sell, change K105, not D168. Overwriting breaks Refi behavior (sale at 120) — warn.", required: true}
+  market_cap_today: {cell: "Underwriting!K166", type: number, units: decimal, description: "Market cap rate today", source_required: true, placeholder_note: "5.5%. Source from sales comps.", required: true}
+  terminal_cap: {cell: "Underwriting!K167", type: number, units: decimal, description: "Terminal (exit) cap", source_required: true, placeholder_note: "6.0%.", required: true}
+  selling_costs: {cell: "Underwriting!K168", type: number, units: decimal, description: "Selling costs % of gross sale", source_required: true, placeholder_note: "1.5%.", required: true}
+  sale_year_noi_lines:
+    cell: "Underwriting!K171:K174, K177:K180, K183:K184, K187:K196, K201:K202"
+    type: number
+    units: usd_annual_forward_12
+    formula_default: "=SUM(OFFSET($S[row],0,$D$168,1,12))  (each line references its own monthly row; K187:K196 ↔ rows 136:145). Exception: K172 (downtime at sale) is a hardcoded 0."
+    description: "Buyer's forward-12 sale-year line items"
+    source_required: true
+    placeholder_note: "Forward-12 trended formulas; column M note 'F12 with no changes'."
+    note: |
+      Keep formulas unless the user has a specific reason: tax reassessment at sale price (K196),
+      normalizing one-time items, buyer's mgmt fee/insurance, removing remaining concessions.
+      When overriding: change only that line, replace the M note with the rationale, report the
+      change in K210 sale value and IRR. Restore by re-entering the OFFSET formula with that row
+      (K172: restore to 0). Subtotals K175, K181, K182, K185, K197, K199, K203, K204 are formulas —
+      never overwrite.
+    required: false
+  yield_on_cost_basis: {cell: "Underwriting!I232", type: enum, options: [Untrended, Trended], units: text, description: "YoC basis", source_required: true, placeholder_note: "Untrended.", required: true}
+
+  # ---------- Partnership ----------
+  include_gp_fees: {cell: "Underwriting!I235", type: enum, options: ["Yes", "No"], units: text, description: "Include GP fees in analysis", source_required: true, placeholder_note: "Yes.", required: true}
+  gp_name: {cell: "Underwriting!C237", type: text, units: text, description: "GP name", source_required: true, placeholder_note: "[General Partner Name]", required: false}
+  lp_name: {cell: "Underwriting!C238", type: text, units: text, description: "LP name", source_required: true, placeholder_note: "[Limited Partner Name]", required: false}
+  acquisition_fee: {cell: "Underwriting!F237", type: number, units: decimal_of_K28, description: "Acquisition fee % of total acquisition cost", source_required: true, placeholder_note: "1%. Replace if term sheet exists.", required: true}
+  disposition_fee: {cell: "Underwriting!F238", type: number, units: decimal_of_D206, description: "Disposition fee % of gross sale proceeds", source_required: true, placeholder_note: "0%.", required: true}
+  am_fee_basis: {cell: "Underwriting!G237", type: enum, options: ["% of Total Cost", "% of LP Equity", "% of EGR"], units: text, description: "Asset mgmt fee basis", source_required: true, placeholder_note: "% of LP Equity.", required: true}
+  am_fee_rate: {cell: "Underwriting!G238", type: number, units: decimal_per_year, description: "Asset mgmt fee (annual, charged monthly)", source_required: true, placeholder_note: "0.75%.", required: true}
+  am_fee_accrues: {cell: "Underwriting!I238", type: enum, options: ["No", "Yes"], units: text, description: "AM fee accrues if cash short", source_required: true, placeholder_note: "Yes.", required: true}
+  gp_catch_up: {cell: "Underwriting!F242", type: enum, options: ["Yes", "No"], units: text, description: "GP catch-up toggle (active only if J242 < GP share)", source_required: true, placeholder_note: "Yes.", note: "Not pref compounding — hurdles always compound annually.", required: true}
+  pref_hurdle: {cell: "Underwriting!H242", type: number, units: decimal_annual_irr, description: "Pref IRR hurdle", source_required: true, placeholder_note: "9%.", required: true}
+  tier1_gp_split: {cell: "Underwriting!J242", type: number, units: decimal, description: "Tier-1 GP split (hardcoded)", source_required: true, placeholder_note: "5%.", note: "Should equal GP share H62 for pro-rata pref; lower value triggers catch-up.", required: true}
+  tier_hurdles: {cell: "Underwriting!H243:H244", type: number, units: decimal_annual_irr, description: "Tier 2/3 IRR hurdles (H245 = H244)", source_required: true, placeholder_note: "12% / 15%.", required: true}
+  tier_promotes: {cell: "Underwriting!I243:I245", type: number, units: decimal, description: "GP PROMOTE only per tier", source_required: true, placeholder_note: "10% / 20% / 30%.", note: "Total GP split = promote + (1−promote)×GP share (J243:J245). Never enter total split here.", required: true}
+
+  # ---------- Summary text ----------
+  strengths: {cell: "Summary!F6:F10", type: text, units: text, description: "Investment strengths", source_required: true, placeholder_note: "[List strength #n]", required: false}
+  weaknesses: {cell: "Summary!F12:F16", type: text, units: text, description: "Investment weaknesses", source_required: true, placeholder_note: "[List Weakness #n]", required: false}
+  image_frame: {cell: "Summary!L5", type: image, units: none, description: "Property image / map frame ('INSERT IMAGE/MAP')", source_required: true, placeholder_note: "Text placeholder; insert picture in Excel.", note: "Cannot be done reliably with openpyxl; ask the user to insert the image in Excel.", required: false}
+  assumption_notes: {cell: "Underwriting!M (per input row)", type: text, units: text, description: "Source note per input", source_required: true, placeholder_note: "Template notes, e.g. 'Broker whisper price', 'Per sales comp set'.", note: "Write one for every input changed.", required: true}
+
+outputs:
+  levered_irr_gross: {cell: "Underwriting!J229", type: decimal, description: "Property-level levered IRR, before GP fees/promote (header E2)", interpretation: "NOT the LP return. Compare to LP net I255 to see GP drag."}
+  levered_emx_gross: {cell: "Underwriting!I229", type: ratio, description: "Levered equity multiple (gross; header G2)", interpretation: "Pairs with J229."}
+  levered_profit: {cell: "Underwriting!K229", type: usd, description: "Levered net profit", interpretation: "Total levered profit before GP split."}
+  unlevered_irr: {cell: "Underwriting!J228", type: decimal, description: "Unlevered IRR", interpretation: "Asset-level return; leverage should be accretive vs J229."}
+  unlevered_emx: {cell: "Underwriting!I228", type: ratio, description: "Unlevered EMx", interpretation: "Asset-level multiple."}
+  unlevered_profit: {cell: "Underwriting!K228", type: usd, description: "Unlevered profit", interpretation: "Asset-level profit."}
+  avg_cash_on_cash: {cell: "Underwriting!D231", type: decimal, description: "Average cash-on-cash", interpretation: "Weighted average over hold; see Summary I27:K27 by period."}
+  yield_on_cost: {cell: "Underwriting!J232", type: decimal, description: "Yield-on-cost (Untrended K148/K49 or Trended J199/K49)", interpretation: "Compare to J233; K232 = sale-year YoC when Trended."}
+  market_cap_compare: {cell: "Underwriting!J233", type: decimal, description: "Market cap (K166 untrended / J208 trended)", interpretation: "Benchmark for the spread."}
+  development_spread: {cell: "Underwriting!J234", type: bps, description: "(YoC − market cap) × 10,000", interpretation: "Value-creation margin for the renovation risk."}
+  noi_in_place: {cell: "Underwriting!J148", type: usd, description: "In-place NOI (annual)", interpretation: "Includes in-place concessions; price off this, not stabilized."}
+  noi_stabilized: {cell: "Underwriting!K148", type: usd, description: "Stabilized NOI (untrended)", interpretation: "Post-renovation run-rate in today's dollars."}
+  dscr: {cell: "Underwriting!J161:K161", type: ratio, description: "DSCR (trended) in-place / stabilized", interpretation: "Check only; loans are LTC-sized."}
+  reversion_noi: {cell: "Underwriting!I199:K199", type: usd, description: "NOI in-place / stabilized (trended) / sale-year forward-12", interpretation: "K199 drives sale value."}
+  reversion_caps: {cell: "Underwriting!I208:K208", type: decimal, description: "Cap rates in-place / stabilized (interpolated) / exit", interpretation: "J208 is a snapshot cap; the sale uses K167."}
+  reversion_values: {cell: "Underwriting!I210:K210", type: usd, description: "Value in-place / stabilized / sale", interpretation: "J210 − K49 = value creation."}
+  sale_waterfall: {cell: "Underwriting!D206:D210", type: usd, description: "Gross sale, selling costs, net sale, loan payoff, equity proceeds", interpretation: "Bridge from value to equity."}
+  total_project_cost: {cell: "Underwriting!K49", type: usd, description: "All-in cost incl. financing", interpretation: "Basis for YoC and refi LTC."}
+  total_uses: {cell: "Underwriting!K58", type: usd, description: "Total uses (initial LTC basis)", interpretation: "Equals K49 unless there is an operating shortfall."}
+  equity_total: {cell: "Underwriting!K64", type: usd, description: "Total equity before GP fees (E64 incl. fees)", interpretation: "Equity check size."}
+  senior_loan: {cell: "Underwriting!K67", type: usd, description: "Senior loan amount", interpretation: "G67 = loan-to-purchase-price."}
+  total_debt: {cell: "Underwriting!K69", type: usd, description: "Total initial debt", interpretation: "Use for debt yield."}
+  refi_outcome: {cell: "Underwriting!E98:F100", type: usd, description: "Equity returned / still invested at refi", interpretation: "NA on Sell."}
+  refi_debt_checks: {cell: "Underwriting!D93:E94", type: mixed, description: "Refi debt yield / DSCR", interpretation: "Senior row (93) uses the senior loan alone; junior row (94) uses total subsequent debt (H95) and total debt service (row 160) — read it as a combined, through-the-junior metric. Confirm with the model author before calling it a bug."}
+  lp_net_irr: {cell: "Underwriting!I255", type: decimal, description: "LP net IRR", interpretation: "Headline for LPs. Net of fees only if I235 = Yes. NA if GP_Only?."}
+  lp_net_emx: {cell: "Underwriting!H255", type: ratio, description: "LP net EMx", interpretation: "Pairs with I255."}
+  lp_avg_annual_return: {cell: "Underwriting!G255", type: decimal, description: "LP avg annual return", interpretation: "Profit ÷ years ÷ contribution; not time-weighted."}
+  gp_net_irr: {cell: "Underwriting!I254", type: decimal, description: "GP IRR", interpretation: "High because GP equity is small; quote with dollars K248:K249."}
+  gp_net_emx: {cell: "Underwriting!H254", type: ratio, description: "GP EMx", interpretation: "Pairs with I254."}
+  gp_avg_annual_return: {cell: "Underwriting!G254", type: decimal, description: "GP avg annual return", interpretation: "Profit ÷ years ÷ contribution."}
+  distributions: {cell: "Underwriting!K248:K251", type: usd, description: "GP distributions, GP fees, LP distributions, total", interpretation: "Dollar split of the deal."}
+  net_profit_split: {cell: "Underwriting!K254:K256", type: usd, description: "GP / LP / total net profit", interpretation: "K256 = K229."}
+  net_returns_data_table: {cell: "Underwriting!H262:K262", type: mixed, description: "Data table {=TABLE(,I235)}: LP EMx, LP IRR, GP EMx, GP IRR with fees forced 'Yes'", interpretation: "Feeds Summary O19, O20, P20 (P19 reads row 261, which follows I235). Does not evaluate in LibreOffice — use rows 254–255."}
+  breakeven_occupancy: {cell: "Summary!E25:F25", type: decimal, description: "Breakeven occupancy in-place / stabilized (trended)", interpretation: "Cushion against lease-up risk."}
+  summary_cash_on_cash: {cell: "Summary!I27:K27", type: decimal, description: "CoC in-place / stabilized / sale", interpretation: "Stabilized/sale divide by equity at stabilization J90."}
+  error_checks: {cell: "Underwriting!R24:R49, R62:R71, R80:R82, R93:R95, R217:R226, R256", type: text, description: "Error checks", interpretation: "Must read 'OK' (subtotals read 'Acq. Costs - OK' etc.) before reporting."}
+
+formula_cells_do_not_overwrite:
+  - Underwriting!K13        # Units
+  - Underwriting!K14        # NRA
+  - Underwriting!K18        # sale date
+  - Underwriting!K19        # Analysis_Period
+  - Underwriting!F19        # stabilization month
+  - Underwriting!K28        # total acquisition
+  - Underwriting!K35        # total hard
+  - Underwriting!K44        # total soft
+  - Underwriting!K46        # TPC w/o financing
+  - Underwriting!K49        # Project_Cost_Total
+  - Underwriting!E47:F47    # reserve timing formulas tied to row 48
+  - Underwriting!K53:K58    # sources & uses
+  - Underwriting!K62:K64    # equity
+  - Underwriting!E62:E64    # equity incl GP fees
+  - Underwriting!F62:G62    # grey helpers: G62 = GP_Only? (=H62=1), F62 =G62=1 — not checkboxes
+  - Underwriting!H63        # LP share =1-H62
+  - Underwriting!K67:K69    # loan amounts
+  - Underwriting!G67:G69    # loan-to-purchase-price
+  - Underwriting!H69        # total LTC
+  - Underwriting!H80:K82    # loan cash flow summary
+  - Underwriting!A84        # Toggle_Refi_Sell — macro
+  - Underwriting!B85        # REFI?
+  - Underwriting!D86        # warning formula (red font)
+  - Underwriting!C88:C90    # refi LTV
+  - Underwriting!E88:F90    # refi amount/term
+  - Underwriting!D93:E95    # refi debt yield / DSCR
+  - Underwriting!G93:K95    # refi fees and cash flows (F93:F94 are inputs)
+  - Underwriting!E98:F100   # refi outcome
+  - Underwriting!J90        # equity at stabilization
+  - Underwriting!C104:C109  # year-1 growth = 0
+  - Underwriting!K106       # roll months
+  - Underwriting!K109       # investment type
+  - Underwriting!F114:F120  # rent per SF
+  - Underwriting!H114:H120  # post-reno rent per SF
+  - Underwriting!J114:K120  # rent per year
+  - Underwriting!C120:I120  # unit mix totals
+  - Underwriting!A135       # OpEx_Underwriting_Type — macro
+  - Underwriting!D145:E145  # effective tax rate outputs
+  - Underwriting!J120:K150  # operating summary (J/K) above other capex
+  - Underwriting!J152:K162  # operating summary below other capex (J151:K151 are inputs)
+  - Underwriting!I171:J204  # reversion in-place/stabilized
+  - Underwriting!K175       # reversion subtotals ↓
+  - Underwriting!K181
+  - Underwriting!K182
+  - Underwriting!K185
+  - Underwriting!K197
+  - Underwriting!K199
+  - Underwriting!K203
+  - Underwriting!K204
+  - Underwriting!F196:H196  # mill rates
+  - Underwriting!D206:D210  # sale proceeds
+  - Underwriting!I208:K212  # valuation
+  - Underwriting!I228:K229  # property returns
+  - Underwriting!J232:K234  # YoC / market cap / spread (I232 is an input)
+  - Underwriting!D231
+  - Underwriting!A242       # GP_CatchUp?
+  - Underwriting!J237:K239
+  - Underwriting!K242:K245  # LP splits
+  - Underwriting!J243:J245  # total GP splits
+  - Underwriting!H245       # =H244
+  - Underwriting!G248:K256  # partnership results
+  - Underwriting!F260:K262  # What-If data table — never edit
+  - Underwriting!C261:E269  # unit lookups (C262:E262 blue lookup labels are backend, not deal inputs)
+  - "Underwriting!S19:EU74, S76:EU86, S88:EU111, S114:EU150, S152:EU262"  # monthly grid; conditional input rows listed in cash_flow_grid.writable_rows_exceptions
+  - Underwriting!EW:UU      # backend engines (PS114:PS119 custom roll only with user confirmation)
+  - "Underwriting!R24:R49, R62:R71, R80:R82, R93:R95, R217:R226, R256"  # error checks
+  - Summary!A35             # Toggle_Annual_Report — macro
+  - Summary (all cells except F6:F10, F12:F16, L5)
+  - Detail Expenses!F, M (category totals feeding OpEx_*_Det)
