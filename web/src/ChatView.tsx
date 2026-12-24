@@ -1,16 +1,19 @@
-import { FileSpreadsheet, FolderOpen, Pencil } from "lucide-react";
+import { FileSpreadsheet, FolderOpen, Pencil, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   errorText,
+  listen,
   type Block,
   type Chat,
   type ChatDetail,
   type Decision,
   type PermissionRequest,
   type Skill,
+  type Stream,
   type StreamEvent,
 } from "./api";
+import { ConnectExcel } from "./ConnectExcel";
 import { Composer } from "./Composer";
 import { FilesPanel, useFilesPanel } from "./FilesPanel";
 import { MessageView, PermissionCard } from "./Message";
@@ -23,6 +26,8 @@ type Props = {
   autoAllow: boolean | null;
   onAutoAllow: (on: boolean) => Promise<void>;
   onChange: () => Promise<void>;
+  /** The add-in has no room for the Files panel, and may not list files. */
+  withFiles?: boolean;
 };
 
 const titleFrom = (text: string) => {
@@ -30,15 +35,17 @@ const titleFrom = (text: string) => {
   return line.length > 60 ? `${line.slice(0, 57).trimEnd()}…` : line;
 };
 
-export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onChange }: Props) {
+export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onChange, withFiles = true }: Props) {
   const [chat, setChat] = useState<ChatDetail | null>(null);
   const [draftSkills, setDraftSkills] = useState<string[]>([]);
   const [permissions, setPermissions] = useState<PermissionRequest[]>([]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showFiles, setShowFiles] = useFilesPanel();
+  const [connecting, setConnecting] = useState(false);
+  const [ignored, setIgnored] = useState<string | null>(null); // A workbook the analyst chose not to connect.
   const [filesVersion, setFilesVersion] = useState(0);
-  const stream = useRef<EventSource | null>(null);
+  const stream = useRef<Stream | null>(null);
   const alive = useRef(true);
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -55,8 +62,6 @@ export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onCh
   const follow = useCallback(
     (id: string) => {
       stream.current?.close();
-      const source = new EventSource(`/api/chats/${id}/stream`);
-      stream.current = source;
       setRunning(true);
       let messageId = 0;
       const finish = async () => {
@@ -74,9 +79,8 @@ export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onCh
         setFilesVersion((v) => v + 1);
         void onChange();
       };
-      // If the connection drops, the browser reconnects and gets a new snapshot.
-      source.onmessage = ({ data }) => {
-        const event = JSON.parse(data) as StreamEvent;
+      // If the connection drops, this connects again and gets a new snapshot.
+      const source = listen<StreamEvent>(`/chats/${id}/stream`, (event) => {
         switch (event.type) {
           case "snapshot":
             messageId = event.message_id;
@@ -106,7 +110,8 @@ export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onCh
           default:
             void finish();
         }
-      };
+      });
+      stream.current = source;
     },
     [onChange, setBlocks],
   );
@@ -215,6 +220,17 @@ export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onCh
     }
   };
 
+  const disconnect = async () => {
+    try {
+      await api.disconnectWorkbook(chatId!);
+      void onChange();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const asking = summary?.workbook_asking ?? null;
+  const showConnect = connecting || (asking !== null && asking !== ignored);
+
   const composer = (
     <Composer
       skills={skills}
@@ -241,6 +257,21 @@ export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onCh
         <p>Ask a question, or attach a rent roll, T-12 or offering memo. Each chat starts with its own copy of your Excel model.</p>
         {problem}
         {composer}
+        {connecting ? (
+          <ConnectExcel
+            chatId={null}
+            asking={null}
+            onConnected={(connected) => {
+              void onChange();
+              window.location.hash = `#/chat/${connected.id}`;
+            }}
+            onClose={() => setConnecting(false)}
+          />
+        ) : (
+          <button className="button quiet connect-start" onClick={() => setConnecting(true)}>
+            <FileSpreadsheet size={16} aria-hidden /> Connect a workbook that is open in Excel
+          </button>
+        )}
       </section>
     );
   }
@@ -256,10 +287,23 @@ export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onCh
           <button className="icon-button" aria-label="Rename chat" title="Rename chat" onClick={() => void rename()}>
             <Pencil size={14} aria-hidden />
           </button>
-          {summary?.workbook && (
-            <span className="linked-workbook" title={`${summary.workbook} is open in Excel and linked to this chat`}>
-              <FileSpreadsheet size={15} aria-hidden /> <span className="ellipsis">{summary.workbook}</span>
+          {summary?.workbook ? (
+            <span className={summary.workbook_open ? "linked-workbook" : "linked-workbook closed"}>
+              <FileSpreadsheet size={15} aria-hidden />
+              <span
+                className="ellipsis"
+                title={summary.workbook_open ? "Connected in Excel" : "Connected, but its Deal chat panel is closed in Excel"}
+              >
+                {summary.workbook}
+              </span>
+              <button className="icon-button" aria-label="Disconnect Excel" title="Disconnect Excel" onClick={() => void disconnect()}>
+                <X size={14} aria-hidden />
+              </button>
             </span>
+          ) : (
+            <button className="button" onClick={() => setConnecting(true)}>
+              <FileSpreadsheet size={16} aria-hidden /> Connect Excel
+            </button>
           )}
           <button className="button" aria-expanded={showFiles} onClick={() => setShowFiles(!showFiles)}>
             <FolderOpen size={16} aria-hidden /> Files
@@ -288,10 +332,24 @@ export function ChatView({ chatId, summary, skills, autoAllow, onAutoAllow, onCh
         </div>
         <div className="column">
           {problem}
+          {showConnect && (
+            <ConnectExcel
+              chatId={chatId}
+              asking={asking}
+              onConnected={() => {
+                setConnecting(false);
+                void onChange();
+              }}
+              onClose={() => {
+                setConnecting(false);
+                setIgnored(asking);
+              }}
+            />
+          )}
           {composer}
         </div>
       </section>
-      {showFiles && <FilesPanel chatId={chatId} version={filesVersion} onClose={() => setShowFiles(false)} />}
+      {withFiles && showFiles && <FilesPanel chatId={chatId} version={filesVersion} onClose={() => setShowFiles(false)} />}
     </div>
   );
 }

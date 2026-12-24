@@ -46,7 +46,11 @@ git clone <repository address> RE-financial-model
 cd RE-financial-model
 ```
 
-Run every command below from this folder. Then install what the app needs and build its pages:
+This is the **main folder**, the one with `main.py` in it. Run every command in this guide from here. In a new Terminal
+window, go back to it with `cd` first, such as `cd ~/Documents/RE-financial-model`. Run `ls main.py` to check that you are in the
+right place.
+
+Then install what the app needs and build its pages:
 
 ```sh
 uv sync
@@ -54,6 +58,10 @@ uv sync
 ```
 
 `uv sync` also downloads Python 3.12 if your Mac doesn't have it.
+
+**uv and npm do different jobs.** uv runs the app, which is written in Python. npm builds the pages you see in the browser and
+in Excel, and its files are in the `web` folder. The brackets in the second command run npm inside `web`, then bring you back to the
+main folder. You only need npm again after an update.
 
 ### 3. Connect it to Claude
 
@@ -189,8 +197,14 @@ This does the same as the script. Use it if you want to see each step, or if the
    open the page from Excel.
 3. Save your work, quit Excel with Cmd+Q, and open your deal's workbook.
 4. On the **Home** tab choose **Deal chat**. If it isn't there, look in **Home > Add-ins > RE Financial Model**.
-5. Choose the deal's chat, or start a new one. Save the workbook, because the link is stored in it.
+5. The panel shows a code, such as `KQTM-RW`. In the browser, open the deal's chat, choose **Connect Excel** at the top, and
+   type the code. For a deal without a chat, use **Connect a workbook that is open in Excel** on the **New** page.
 6. Ask "What is the going-in cap rate in this workbook?" to check that the agent can read it.
+
+**When you need a new code.** A connection lasts until you stop or restart the app, delete the chat, disconnect it, connect
+another workbook to the chat, or save the workbook under another name. Closing the panel doesn't end it. Each code works
+once, for one chat, within 5 minutes. Then the panel shows a new one. Save the workbook after you connect, so that the right
+chat offers to connect it next time.
 
 The app has to be running while you use the add-in. The agent changes a linked workbook without asking. To take a change
 back, use Undo in Excel.
@@ -199,6 +213,8 @@ back, use Undo in Excel.
 
 - **One person, one computer.** The app has no user accounts and only answers this Mac. Don't put it on a server or
   share its port.
+- **Only type a code that you see in your own Excel.** It lets that workbook's panel read the chat, send messages and approve
+  the agent's requests. The code connects a workbook. It isn't a sign-in for people.
 - **Commands run as you.** An approved command can do anything your Mac account can. Read a request before you allow it.
 - **Auto-allow** stops the agent from asking, in every chat, until you switch it off. It stays on after a restart. Leave
   it off unless you are watching.
@@ -249,8 +265,12 @@ folder.
 | "The web interface is not built yet" | Run `(cd web && npm ci && npm run build)`, then restart the app |
 | After an update, a button is grey or gives an error such as "Method Not Allowed" | The old app is still running. Stop it, start it again, and reload the page |
 | A certificate warning, or an empty or failed panel in Excel | Check that the app is running, then open <https://localhost:8011/excel.html> in Safari. If Safari warns you, run `./excel-addin/install.sh` again |
+| "That code isn't right, or it has expired" | Type the code that Excel shows now. After five wrong codes, every waiting code is replaced |
+| The panel asks for a code again | The connection ended, usually because the app was restarted. Type the new code into the deal's chat |
 | No **Deal chat** button | Quit Excel with Cmd+Q, not just the window, and open it again. Look in **Home > Add-ins**. If it still isn't there, run `./excel-addin/install.sh` again. Work Macs can block add-ins, so you may have to ask IT |
 | "Open Excel once on this Mac" | Open Excel, close it, and run the script again |
+| npm says it can't find `package.json`, a "build" script or a lockfile | npm ran outside the `web` folder. Go to the main folder and run `(cd web && npm ci && npm run build)`, with the brackets |
+| "can't open file … main.py" | You aren't in the main folder. `cd` to it, then run `uv run python main.py` |
 | `node` or `uv` isn't found | Install it as in step 1, then open a new Terminal window |
 
 ### 10. What hasn't been tested
@@ -285,7 +305,15 @@ You'll go through these stages:
 7. [Revise it with comps and market data](#stage-7-revise-it-with-comps-and-market-data)
 8. [Review the result](#stage-8-review-the-result)
 
-Finish [Setup](#setup) first, including the Excel add-in, and keep the app running.
+Finish [Setup](#setup) first, including the Excel add-in. Then start the app from the main folder, and keep that Terminal
+window open:
+
+```sh
+cd ~/Documents/RE-financial-model    # wherever your copy is
+uv run python main.py
+```
+
+You work in two places: the browser, at <http://localhost:8010>, and Excel. In stage 3 you connect them with a code.
 
 ### Stage 1: Collect the files
 
@@ -339,7 +367,8 @@ The folder only keeps the files together. The app doesn't read it, so you attach
 **Check:** the **Files** panel on the right shows five files under **Input** and `849-N-Bunker-Hill-Model.xlsm` under
 **Output**.
 
-The new name matters. The add-in uses it to find this chat, and can't do that while the copy has the blank model's name.
+The new name matters. With it, this chat can offer to connect the workbook by itself. It can't while the copy has the blank
+model's name.
 
 ### Stage 3: Open the model in Excel
 
@@ -347,11 +376,16 @@ The new name matters. The add-in uses it to find this chat, and can't do that wh
    Open it from there. The panel's download button makes a separate copy.
 2. If Excel asks about macros, enable them only if you trust where the model came from. The agent doesn't need them. The
    model's own buttons do.
-3. On the **Home** tab choose **Deal chat**.
-4. Choose **849 N Bunker Hill, LA**. It should say "Has this workbook".
-5. Press Cmd+S. The link to the chat is stored in the workbook.
+3. On the **Home** tab choose **Deal chat**. The panel shows a six-letter code, such as `KQTM-RW`.
+4. In the browser, go to the **849 N Bunker Hill, LA** chat. It should say that the workbook is asking to connect. Type the
+   code and choose **Connect**. If it doesn't ask, choose **Connect Excel** at the top of the chat.
+5. Back in Excel, press Cmd+S. The workbook then remembers which chat it belongs to.
 
 **Check:** the top of the panel says **Linked to this workbook**, and you can see the messages from stage 2.
+
+The code lets this one workbook into this one chat. You don't need another for the rest of the case study, unless you restart
+the app, disconnect the workbook, or save it under a new name. Closing the panel is fine. See
+[When you need a new code](#turn-it-on).
 
 Send the rest of the prompts from this panel.
 
@@ -458,8 +492,8 @@ Show me the same comparison here: NOI, cap rates, debt coverage, levered IRR and
 |---|---|
 | You don't like a change | Use Edit > Undo in Excel, more than once if needed. If that doesn't go back far enough, close the workbook without saving and open it again |
 | You saved a change you don't want | For the baseline, copy `849-N-Bunker-Hill-Baseline.xlsm`. For the untouched model, ask the agent to copy it from `input/` again under a new name |
-| The panel asks which deal this is | Choose **849 N Bunker Hill, LA**. This happens the first time, and after you rename or copy the workbook |
-| "Can't reach the app" | Start the app again. The panel reconnects by itself |
+| The panel shows a code again | Type it into the **849 N Bunker Hill, LA** chat. This happens after the app restarts, and after you rename or copy the workbook |
+| "Can't reach the app" | Start the app again. The panel then shows a new code to type into the chat |
 | The agent says no workbook is linked | Open **Deal chat** in the workbook and wait for **Linked to this workbook**, then send the message again |
 | "Excel didn't answer in time" | Finish editing any cell and close any open dialog in Excel. Then ask the agent to check the cells it was changing before it continues |
 | The reply stops with an error | Send "Check what is already in the workbook, then carry on" |

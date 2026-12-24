@@ -33,7 +33,7 @@ the chat's folder are separate copies: don't edit one of those instead unless th
 outputs back before you report them.
 - To test a scenario without leaving it in the model, use what_if.
 - Changes are not saved to disk until the analyst saves the workbook. They can undo your changes with Undo in Excel.
-- If a tool says no workbook is linked, tell the analyst to open the add-in in Excel. Don't switch to a file quietly.
+- If a tool says no workbook is linked, tell the analyst how to connect it. Don't switch to a file quietly.
 """.strip()
 
 
@@ -94,7 +94,7 @@ class ExcelLinks:
 
     def close(self, chat_id: str) -> None:
         if link := self._links.pop(chat_id, None):
-            link.close({"type": "chat_deleted"})
+            link.close({"type": "ended"})
 
     def close_all(self) -> None:
         for link in self._links.values():
@@ -104,8 +104,8 @@ class ExcelLinks:
         link = self._links.get(chat_id)
         if not link:
             raise ExcelError(
-                "No workbook is linked to this chat right now. The analyst can open the workbook in Excel, "
-                "open the RE Financial Model add-in, and choose this chat."
+                "No workbook is linked to this chat right now. The analyst can open the workbook in Excel, choose Deal chat "
+                "on the Home tab, and type the code it shows into this chat in the browser, under Connect Excel."
             )
         request_id = uuid.uuid4().hex
         future: asyncio.Future[Any] = asyncio.get_running_loop().create_future()

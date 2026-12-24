@@ -108,16 +108,17 @@ def test_same_workbook(a, b, same):
     assert same_workbook(a, b) is same
 
 
-def test_matching_chat_comes_first_but_the_blank_model_matches_none(client):  # noqa: F811
-    deal, _ = new_chat(client, title="12 Elm Street"), new_chat(client, title="Other")
-    client.post(f"/api/chats/{deal}/files", files={"file": ("Elm Model.xlsx", b"x")})
-    found = client.get("/api/excel/chats", params={"workbook": "Elm_Model (1).xlsx"}).json()
-    assert [(c["title"], c["match"], c["workbooks"]) for c in found] == [
-        ("12 Elm Street", True, ["Elm Model.xlsx"]),
-        ("Other", False, []),
-    ]
-    blank = client.get("/api/excel/chats", params={"workbook": "deal.xlsx"}).json()
-    assert not any(c["match"] for c in blank)
+def test_only_a_chat_with_the_workbook_offers_to_connect(client):  # noqa: F811
+    deal, other = new_chat(client, title="849 N Bunker Hill"), new_chat(client, title="Other")
+    client.post(f"/api/chats/{deal}/files", files={"file": ("849 Model.xlsx", b"x")})
+
+    def asking(workbook):
+        client.app.state.pairings._waiting.clear()
+        client.post("/api/excel/pairing", json={"workbook": workbook})
+        return [client.get(f"/api/chats/{c}").json()["workbook_asking"] for c in (deal, other)]
+
+    assert asking("849_Model (1).xlsx") == ["849_Model (1).xlsx", None]
+    assert asking("deal.xlsx") == [None, None]  # The blank model, which every chat has.
 
 
 def test_agent_gets_the_excel_tools_and_plain_prompt_without_a_link(client):  # noqa: F811

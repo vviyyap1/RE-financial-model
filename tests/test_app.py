@@ -307,7 +307,8 @@ def test_app_works_without_an_excel_model(tmp_path, folder):
     with TestClient(create_app(settings, client_factory=FakeClient), base_url="http://localhost") as c:
         chat = new_chat(c)
         assert c.get(f"/api/chats/{chat}/files").json() == []
-        assert c.get("/api/excel/chats", params={"workbook": "deal.xlsx"}).json()[0]["match"] is False
+        c.post("/api/excel/pairing", json={"workbook": "deal.xlsx"})
+        assert c.get(f"/api/chats/{chat}").json()["workbook_asking"] is None
 
 
 def test_other_sites_are_refused(client):

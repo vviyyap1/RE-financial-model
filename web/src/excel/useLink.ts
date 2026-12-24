@@ -1,33 +1,24 @@
 import { useEffect, useState } from "react";
-import { errorText } from "../api";
-import { perform, watchChanges, workbookName } from "./workbook";
+import { api, errorText, listen } from "../api";
+import { perform, watchChanges } from "./workbook";
 
 type LinkEvent =
-  | { type: "linked" | "ping" | "chat_deleted" }
-  | { type: "replaced"; workbook: string }
+  | { type: "linked" | "ping" | "ended" | "replaced" }
   | { type: "request"; id: string; action: string; args: unknown; deadline: number };
 
-export type LinkState =
-  | { status: "connecting" | "linked" | "offline" | "chat_deleted" }
-  | { status: "replaced"; workbook: string };
+export type LinkState = "connecting" | "linked" | "offline" | "replaced";
 
 const PANE = crypto.randomUUID();
 let work: Promise<unknown> = Promise.resolve(); // One request at a time.
 
-const post = (path: string, body: unknown) =>
-  fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
-/** Keep this workbook linked to a chat, and do what the chat's agent asks in it. */
-export function useLink(chatId: string, attempt: number): LinkState {
-  const [state, setState] = useState<LinkState>({ status: "connecting" });
+/** Do what the connected chat's agent asks in this workbook. */
+export function useLink(chatId: string): LinkState {
+  const [state, setState] = useState<LinkState>("connecting");
 
   useEffect(() => {
-    const base = `/api/chats/${chatId}/excel`;
-    let source: EventSource | null = null;
-    let retry = 0;
     let stopped = false;
     let stopWatching: (() => void) | null = null;
-    let changes: string[] = [];
+    const changes: string[] = [];
     let timer = 0;
 
     const answer = async (event: Extract<LinkEvent, { type: "request" }>) => {
@@ -37,34 +28,23 @@ export function useLink(chatId: string, attempt: number): LinkState {
       } catch (e) {
         body = { error: errorText(e) || "Excel couldn't do that." };
       }
-      await post(`${base}/answers/${event.id}`, body).catch(() => undefined);
+      await api.answerExcel(chatId, event.id, body).catch(() => undefined);
     };
 
-    const connect = () => {
-      const query = new URLSearchParams({ pane: PANE, workbook: workbookName() });
-      const opened = new EventSource(`${base}?${query}`);
-      source = opened;
-      opened.onmessage = ({ data }) => {
-        const event = JSON.parse(data) as LinkEvent;
-        if (event.type === "linked") setState({ status: "linked" });
+    const source = listen<LinkEvent>(
+      `/chats/${chatId}/excel?${new URLSearchParams({ pane: PANE })}`,
+      (event) => {
+        if (event.type === "linked") setState("linked");
         else if (event.type === "request") work = work.then(() => (stopped ? undefined : answer(event)));
-        else if (event.type === "replaced" || event.type === "chat_deleted") {
-          opened.close(); // Otherwise the browser would connect again and take the link back.
-          setState(event.type === "replaced" ? { status: "replaced", workbook: event.workbook } : { status: "chat_deleted" });
+        else if (event.type === "replaced" || event.type === "ended") {
+          source.close(); // Otherwise this would connect again and take the link back.
+          if (event.type === "replaced") setState("replaced");
         }
-      };
-      opened.onerror = () => {
-        setState({ status: "offline" });
-        // The browser gives up after an error answer, such as while the server restarts.
-        if (opened.readyState === EventSource.CLOSED && !stopped) retry = window.setTimeout(connect, 3000);
-      };
-    };
-    connect();
+      },
+      () => setState("offline"),
+    );
 
-    const sendChanges = () => {
-      const batch = changes.splice(0);
-      void post(`${base}/changes`, { pane: PANE, changes: batch }).catch(() => undefined);
-    };
+    const sendChanges = () => void api.excelChanges(chatId, PANE, changes.splice(0)).catch(() => undefined);
     watchChanges((change) => {
       changes.push(change);
       window.clearTimeout(timer);
@@ -76,12 +56,11 @@ export function useLink(chatId: string, attempt: number): LinkState {
 
     return () => {
       stopped = true;
-      source?.close();
-      window.clearTimeout(retry);
+      source.close();
       window.clearTimeout(timer);
       stopWatching?.();
     };
-  }, [chatId, attempt]);
+  }, [chatId]);
 
   return state;
 }

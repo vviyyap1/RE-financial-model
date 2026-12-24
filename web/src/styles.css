@@ -100,6 +100,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 .chat > header .icon-button { flex: none; margin: 0 auto 0 -10px; }
 .linked-workbook { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--accent); font-size: 13px; }
 .linked-workbook svg { flex: none; }
+.linked-workbook.closed { color: var(--muted); }
+.linked-workbook .icon-button { margin: 0 !important; }
+.connect-excel { display: grid; gap: 10px; margin-bottom: 12px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 10px; }
+.connect-excel .actions { align-items: center; }
+.connect-excel input { width: 8.5em; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-family: var(--mono); font-size: 16px; letter-spacing: 0.06em; }
+.connect-excel [role="alert"] { color: var(--bad); }
+.start .connect-excel, .connect-start { margin-top: 12px; }
 .messages { flex: 1; overflow-y: auto; }
 .column { width: min(760px, 100% - 48px); margin: 0 auto; }
 .messages .column { display: flex; flex-direction: column; gap: 20px; padding: 24px 0; }
@@ -206,18 +213,12 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .light { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .light.linked { background: var(--accent); }
 .light.offline, .light.replaced { background: var(--bad); }
-.picker { display: grid; gap: 14px; padding: 20px 12px; overflow-y: auto; overflow-wrap: anywhere; }
-.picker h1 { font-size: 19px; }
-.picker > p:not(.notice) { color: var(--muted); }
-.picker .notice { margin: 0; }
-.chat-choices { border-top: 1px solid var(--line); }
-.chat-choices button { display: grid; gap: 2px; width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
-.chat-choices button:hover { background: var(--panel); }
-.chat-choices strong { font-weight: 600; }
-.chat-choices em { color: var(--accent); font-size: 13px; font-style: normal; }
-.chat-choices small { color: var(--muted); font-size: 12px; }
-.picker form, .picker label { display: grid; gap: 8px; }
-.picker input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.pairing { display: grid; gap: 14px; padding: 20px 12px; overflow-y: auto; overflow-wrap: anywhere; }
+.pairing h1 { font-size: 19px; }
+.pairing > p:not(.notice) { color: var(--muted); }
+.pairing .notice { margin: 0; }
+.pairing ol { display: grid; gap: 6px; margin: 0; padding-left: 1.4em; }
+.pair-code { padding: 14px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-family: var(--mono); font-size: 30px; letter-spacing: 0.08em; text-align: center; user-select: all; }
 
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }

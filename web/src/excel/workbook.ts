@@ -8,7 +8,8 @@ const MAX_CELLS = 20_000; // Cells looked at in one read.
 const MAX_LINES = 1_500; // Non-empty cells returned in one read.
 const LINK_KEY = "re-financial-model-link";
 
-export type SavedLink = { chatId: string; workbook: string };
+/** The chat this workbook was connected to last. It gives no access. */
+export type SavedLink = { chatId: string };
 
 /** The workbook's file name. A new workbook that was never saved has none. */
 export function workbookName(): string {
@@ -24,10 +25,9 @@ export function workbookName(): string {
 export const readLink = () => Office.context.document.settings.get(LINK_KEY) as SavedLink | null;
 
 /** Remember the chat inside the workbook. It is kept once the analyst saves the file. */
-export function saveLink(link: SavedLink | null): Promise<void> {
+export function saveLink(link: SavedLink): Promise<void> {
   const { settings } = Office.context.document;
-  if (link) settings.set(LINK_KEY, link);
-  else settings.remove(LINK_KEY);
+  settings.set(LINK_KEY, link);
   return new Promise((resolve, reject) =>
     settings.saveAsync((r) => (r.status === Office.AsyncResultStatus.Succeeded ? resolve() : reject(r.error))),
   );

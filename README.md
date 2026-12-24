@@ -22,6 +22,8 @@ Or build the interface once and run a single server on http://localhost:8010:
 uv run python main.py
 ```
 
+Run these from the main folder, the one with `main.py`. npm only works inside `web/`, and the brackets take care of that.
+
 Run the tests with `uv run pytest`.
 
 ## Excel add-in
@@ -37,9 +39,10 @@ It asks for your Mac password once, to trust a certificate for `localhost`: Exce
 Each computer makes its own certificate and key, in `data/certs/`. Never share them.
 Restart the app and Excel afterwards. The app has to be running while you use the add-in.
 
-- **Linking.** The first time you open the panel in a workbook, choose its chat. A chat that already has a file with
-  that name comes first. The link is stored in the workbook, so save the workbook to keep it. If the file is renamed
-  or copied, the panel asks again. A chat works with one open workbook at a time.
+- **Connecting.** The panel shows a code, such as `KQTM-RW`. Type it into the deal's chat in the browser, under **Connect
+  Excel**. Until then the panel can't read the chat or exchange cells. The connection lasts until the app stops, the chat is
+  deleted or you disconnect it. A workbook saved under another name needs a code of its own. A chat works with one open
+  workbook at a time.
 - **From the chat to Excel.** Messages sent in the panel or in the browser both reach the workbook. Changes go in without
   asking, and Undo in Excel takes them back. The agent can't put a fixed value over a formula unless it says so explicitly.
 - **From Excel to the chat.** With each message the agent is told which cells you have selected and which you changed.
@@ -65,6 +68,7 @@ The app has no user accounts, so it only accepts connections from the computer i
 | `server/agent.py` | Runs the agent, streams replies, and asks for approvals |
 | `server/skills.py` | Reads and writes skills, and checks the ones you upload |
 | `server/excel.py` | Links open workbooks to chats, and gives the agent its Excel tools |
+| `server/pairing.py` | The codes that connect a workbook to a chat, and what a connected panel may do |
 | `server/https.py` | The HTTPS address that Excel loads the add-in from, on port 8011 |
 | `server/store.py` | Chats and messages, in SQLite |
 | `server/workspace.py` | Each chat's folder and files |

@@ -156,9 +156,9 @@ def test_excel_matches_finished_workbooks_only(client):  # noqa: F811
     client.post(f"/api/chats/{chat}/files", files={"file": ("deal.xlsx", b"another copy of the blank model")})
 
     def match(name):
-        (found,) = client.get("/api/excel/chats", params={"workbook": name}).json()
-        assert found["workbooks"] == ["Deal_Model_v2.xlsm"]
-        return found["match"]
+        client.app.state.pairings._waiting.clear()
+        client.post("/api/excel/pairing", json={"workbook": name})
+        return client.get(f"/api/chats/{chat}").json()["workbook_asking"] == name
 
     assert match("Deal Model v2 (1).xlsm")
     assert not match("scratch.xlsx")
